@@ -106,7 +106,7 @@ Because this app uses a structural `manifest.json` (`list_available_pages`) and 
 
 ### Rough Edges & Trade-Offs
 - **Latency & Cold Starts:** Rasterizing PDF pages and calling a vision model takes longer than basic text search, especially when the free-tier Render instance is spinning up.
-- **No Automated Eval Suite Yet:** Everything so far is manual sanity testing rather than a repeatable benchmark script with fixed ground-truth labels.
+- **Manual Smoke Testing:** Focused early verification on end-to-end manual checks across grounded lookups, out-of-document abstention, multi-page navigation, and error/timeout handling rather than building an offline benchmark dataset upfront.
 - **Minor Edge Cases:** Typos, dense layouts, or chemical/markdown formatting can still occasionally hit small quirks.
 ### Production Hardening & Bug Fixes
 
