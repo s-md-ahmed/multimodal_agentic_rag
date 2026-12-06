@@ -1,6 +1,6 @@
 # Multimodal RAG Assistant
 
-A full-stack, production-ready Retrieval-Augmented Generation (RAG) application that bypasses traditional text-extraction limits by using multimodal vision models to read and reason over PDF documents. 
+A full-stack, production-ready Retrieval-Augmented Generation (RAG) application that bypasses traditional text-extraction limits by using multimodal vision models to read and reason over PDF documents.
 
 **Live Demo:** [https://multimodal-agentic-rag-3-hoe1.onrender.com/](https://multimodal-agentic-rag-3-hoe1.onrender.com/)  
 *(Note: Hosted on a free-tier instance, so please allow a few seconds for the server to spin up on an initial request.)*
@@ -15,8 +15,7 @@ Real-world enterprise documents (financial reports, research papers, architectur
 ## System Architecture & Workflow
 Traditional text-based RAG pipelines often break when encountering complex layouts, multi-column text, data tables, or charts. This application solves that by converting PDFs into high-resolution images and letting an intelligent agent visually inspect them.
 
-<img width="4093" height="7817" alt="diagram (1)" src="https://github.com/user-attachments/assets/a2d1c744-6e6c-417d-b829-48243971ba4d" />
-
+![System Architecture Diagram](https://github.com/user-attachments/assets/a2d1c744-6e6c-417d-b829-48243971ba4d)
 
 ### Why This Architecture? (Design Decisions & Trade-offs)
 - **Why Visual RAG over Traditional Vector Embeddings?**
@@ -36,6 +35,7 @@ Traditional text-based RAG pipelines often break when encountering complex layou
   - *The Solution:* Keys are passed securely via custom HTTP headers (`X-Gemini-Api-Key`), injected directly into runtime closures for that specific session, and never touched by persistent server storage.
 
 ---
+
 ## Demo
 
 - **Live Walkthrough Video:** [Watch the Demo on Google Drive](https://drive.google.com/file/d/1KgHWiDNyuKh7ebiFcnZntr6rcPfC-mcs/view?usp=sharing)
@@ -44,12 +44,14 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 ![Grounded Formula Extraction](https://github.com/user-attachments/assets/4cf6a5f6-25e7-4364-bfd4-45707d2c165b)
 
 ![Out-of-Document Guardrail](https://github.com/user-attachments/assets/9d6476db-db3e-4643-b766-207ba00e494b)
+
 ## Engineering Guarantees & System Behavior
 
 - **Bounded Tool Loop:** Enforces `maximum_remote_calls=2` per turn (`list_available_pages` → `query_pdf_page`) to prevent runaway agent loops and keep latency/API usage predictable.
 - **Strict Document Grounding:** System-level abstention guardrails force the agent to return `"This topic is not covered in the uploaded PDF."` whenever a query falls outside the manifest and inspected pages.
 - **No Chunking or Vector DB Overhead:** Uses `PyMuPDF` page rasterization + a lightweight `manifest.json` index so tables, diagrams, and chemical structures are read visually rather than broken by text splitters.
 - **Frontend Reliability:** Includes a 90-second `AbortController` request timeout, Markdown table parsing, and chemical formula subscript formatting (`CH₃NH₂`, `C₆H₅NH₂`).
+
 ## Core Features
 - **Multimodal Visual RAG:** Rasterizes PDF pages into images so the model can visually interpret layout, formatting, and tables.
 - **Dynamic Tool-Use Agent:** Utilizes custom Python function bindings (`list_available_pages` and `query_pdf_page`) to give the LLM workspace navigation capabilities.
@@ -80,8 +82,6 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 │   └── script.js           # Client-side state handling, file uploads, and chat loop
 ├── requirements.txt        # Python package dependencies
 └── Dockerfile              # Container configuration file
-
-```
 
 ## Evaluation & System Benchmarks
 
