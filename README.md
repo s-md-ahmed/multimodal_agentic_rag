@@ -90,32 +90,24 @@ docker run -p 8000:8000 multimodal-rag-assistant
 
 ```
 
-### Option 2: Run Locally with Python
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
-
-```
-
-Open `http://localhost:8000`, enter your Gemini API key in the UI bar (sent via `X-Gemini-Api-Key`), upload a PDF, and start asking questions.
-
----
-
 ## Evaluation & System Benchmarks
 
 Because this architecture uses a structural `manifest.json` (`list_available_pages`) and targeted visual page inspection (`query_pdf_page`) rather than text chunking and vector embeddings, text-retriever metrics such as RAGAS chunk recall do not match how the pipeline works. The live Render deployment was evaluated across **5 multimodal capability categories (13 verified test cases across multi-page PDFs up to 21 pages)**:
 
-| Capability Category | Verified Test Scenarios | Document Scope | Outcome |
-| --- | --- | --- | --- |
-| **Multi-Occurrence Visual Tracking** | Located 1st, 2nd, and 3rd occurrences of `sample-clouds-400x300.jpg` (Pages 3, 9, 15) and described visual elements/colors on Pages 1 & 18 | 18-page visual test PDF | **5 / 5 Passed** |
-| **Chart Reading & Arithmetic** | Extracted bar colors and Q1/Q2 revenue values (`$120k` -> `$150k` / `$140k`) and computed exact `+25%` revenue growth | Multi-page chart & table PDF | **3 / 3 Passed** |
-| **Structured Table Lookup** | Extracted semester-specific SGPA & CGPA values across separate grade-card pages (Pages 4 & 6) | 8-page academic transcript | **2 / 2 Passed** |
-| **Domain Synthesis & Summarization** | Synthesized iron oxide extraction stages (`Fe2O3`, `Fe3O4` blast furnace workflow) and summarized a convocation application form | 21-page chemistry text & form PDF | **2 / 2 Passed** |
-| **Hallucination Guardrail & Formatting** | Refused out-of-context question (`"what is quantum computing"`) with `"I don't know based on the provided document."` and followed strict `"Yes"` output formatting | Unrelated technical & business PDFs | **2 / 2 Passed** |
+## Evaluation & System Checks
 
+Because this app uses a structural `manifest.json` (`list_available_pages`) and targeted visual page inspection (`query_pdf_page`) rather than chunking and vector embeddings, standard text-chunk metrics don't really fit how it runs.
+
+### What Was Checked Manually
+- **Grounded Lookup:** Tested chemical formula and IUPAC name queries (`methanamine`, `aniline`, including a misspelled `"anilini"` prompt) against a 22-page chemistry PDF and got document-grounded answers.
+- **Out-of-Document Abstention:** Tested unrelated and nonsense queries (`"what is quantum computing"`, `"what is metallic balls"`) and verified the model returns `"This topic is not covered in the uploaded PDF."` instead of answering from general knowledge.
+- **Visual & Multi-Page Navigation:** Checked multi-page PDFs, tables, and visual elements using page manifest filtering and targeted page queries without building a vector index.
+- **Request & Error Handling:** Verified 90s client-side `AbortController` timeout behavior, session handling, and sanitized error responses.
+
+### Rough Edges & Trade-Offs
+- **Latency & Cold Starts:** Rasterizing PDF pages and calling a vision model takes longer than basic text search, especially when the free-tier Render instance is spinning up.
+- **No Automated Eval Suite Yet:** Everything so far is manual sanity testing rather than a repeatable benchmark script with fixed ground-truth labels.
+- **Minor Edge Cases:** Typos, dense layouts, or chemical/markdown formatting can still occasionally hit small quirks.
 ### Production Hardening & Bug Fixes
 
 * **Bounded Tool Execution:** Pairing `manifest.json` previews (`has_images` flags) with `maximum_remote_calls=2` prevented runaway tool loops while resolving multi-page lookups up to 21 pages.
