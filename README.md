@@ -36,7 +36,22 @@ Traditional text-based RAG pipelines often break when encountering complex layou
   - *The Solution:* Keys are passed securely via custom HTTP headers (`X-Gemini-Api-Key`), injected directly into runtime closures for that specific session, and never touched by persistent server storage.
 
 ---
+## Demo
 
+- **Live Walkthrough Video:** [Watch the Demo on Google Drive](https://drive.google.com/file/d/1KgHWiDNyuKh7ebiFcnZntr6rcPfC-mcs/view?usp=sharing)
+- **Tested Scenario:** Uploaded a 22-page chemistry PDF, extracted grounded chemical formulas and IUPAC nomenclature (`methanamine`, `aniline`), and verified strict abstention on out-of-document queries (`"what is quantum computing"`).
+
+![Grounded Formula Extraction](<img width="1842" height="544" alt="image" src="https://github.com/user-attachments/assets/4cf6a5f6-25e7-4364-bfd4-45707d2c165b" />
+)
+![Out-of-Document Guardrail](<img width="1754" height="376" alt="image" src="https://github.com/user-attachments/assets/9d6476db-db3e-4643-b766-207ba00e494b" />
+)
+
+## Engineering Guarantees & System Behavior
+
+- **Bounded Tool Loop:** Enforces `maximum_remote_calls=2` per turn (`list_available_pages` → `query_pdf_page`) to prevent runaway agent loops and keep latency/API usage predictable.
+- **Strict Document Grounding:** System-level abstention guardrails force the agent to return `"This topic is not covered in the uploaded PDF."` whenever a query falls outside the manifest and inspected pages.
+- **No Chunking or Vector DB Overhead:** Uses `PyMuPDF` page rasterization + a lightweight `manifest.json` index so tables, diagrams, and chemical structures are read visually rather than broken by text splitters.
+- **Frontend Reliability:** Includes a 90-second `AbortController` request timeout, Markdown table parsing, and chemical formula subscript formatting (`CH₃NH₂`, `C₆H₅NH₂`).
 ## Core Features
 - **Multimodal Visual RAG:** Rasterizes PDF pages into images so the model can visually interpret layout, formatting, and tables.
 - **Dynamic Tool-Use Agent:** Utilizes custom Python function bindings (`list_available_pages` and `query_pdf_page`) to give the LLM workspace navigation capabilities.
