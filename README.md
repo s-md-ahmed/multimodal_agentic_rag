@@ -90,7 +90,7 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 
 Because this app uses a structural `manifest.json` (`list_available_pages`) and targeted visual page inspection (`query_pdf_page`) rather than chunking and vector embeddings, standard text-chunk metrics don't really fit how it runs.
 
-### What Was Checked Manually
+### What Was Checked Manually (- **Detailed Test Log:** See [TESTING.md](TESTING.md) for the full list of manual test cases, inputs, and expected behavior.)
 - **Grounded Lookup:** Tested chemical formula and IUPAC name queries (`methanamine`, `aniline`, including a misspelled `"anilini"` prompt) against a 22-page chemistry PDF and got document-grounded answers.
 - **Out-of-Document Abstention:** Tested unrelated and nonsense queries (`"what is quantum computing"`, `"what is metallic balls"`) and verified the model returns `"This topic is not covered in the uploaded PDF."` instead of answering from general knowledge.
 - **Visual & Multi-Page Navigation:** Checked multi-page PDFs, tables, and visual elements using page manifest filtering and targeted page queries without building a vector index.
