@@ -80,13 +80,6 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 │   └── script.js           # Client-side state handling, file uploads, and chat loop
 ├── requirements.txt        # Python package dependencies
 └── Dockerfile              # Container configuration file
-## Local Setup & Running
-
-### Option 1: Run with Docker
-
-```bash
-docker build -t multimodal-rag-assistant .
-docker run -p 8000:8000 multimodal-rag-assistant
 
 ```
 
