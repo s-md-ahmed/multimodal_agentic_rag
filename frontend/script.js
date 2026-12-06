@@ -72,12 +72,15 @@ document.addEventListener("DOMContentLoaded", () => {
         formData.append("session_id", activeSessionId);
 
         const thinkingMsg = appendMessage("agent-message thinking-bubble", "Analyzing PDF pages...");
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 90000); // 90s guard
 
         try {
             const res = await fetch(`${API_BASE_URL}/chat-with-pdf`, {
                 method: "POST",
                 headers: { "X-Gemini-Api-Key": apiKey },
-                body: formData
+                body: formData,
+                signal: controller.signal
             });
 
             thinkingMsg.remove();
@@ -91,7 +94,13 @@ document.addEventListener("DOMContentLoaded", () => {
             appendMessage("agent-message", data.response);
         } catch (error) {
             if (thinkingMsg) thinkingMsg.remove();
-            appendMessage("agent-message", `Error: ${error.message}`);
+            if (error.name === "AbortError") {
+                appendMessage("agent-message", "Error: Request timed out after 90 seconds. Try a shorter question or retry.");
+            } else {
+                appendMessage("agent-message", `Error: ${error.message}`);
+            }
+        } finally {
+            clearTimeout(timeoutId);
         }
     });
 
@@ -113,9 +122,10 @@ document.addEventListener("DOMContentLoaded", () => {
         
         // Clean up Markdown symbols cleanly while retaining formatting structure
         const cleanText = text
-            .replace(/\*\*/g, "")                // Removes bold **
-            .replace(/###\s?/g, "")              // Removes header ###
-            .replace(/^\s*[\*\-]\s+/gm, "• ");   // Replaces markdown list bullets with clean bullet points
+            .replace(/\*\*/g, "")                 // Removes bold **
+            .replace(/\*([^*\n]+)\*/g, "$1")    // Removes italic *...*
+            .replace(/###\s?/g, "")               // Removes header ###
+            .replace(/^\s*[\*\-]\s+/gm, "• ");    // Replaces markdown list bullets with clean bullet points
 
         if (window.katex) {
             const parts = cleanText.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
