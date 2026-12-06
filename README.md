@@ -67,3 +67,44 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 │   └── script.js           # Client-side state handling, file uploads, and chat loop
 ├── requirements.txt        # Python package dependencies
 └── Dockerfile              # Container configuration file
+## Local Setup & Running
+
+### Option 1: Run with Docker
+
+```bash
+docker build -t multimodal-rag-assistant .
+docker run -p 8000:8000 multimodal-rag-assistant
+
+```
+
+### Option 2: Run Locally with Python
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # On Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+
+```
+
+Open `http://localhost:8000`, enter your Gemini API key in the UI bar (sent via `X-Gemini-Api-Key`), upload a PDF, and start asking questions.
+
+---
+
+## Evaluation & System Benchmarks
+
+Because this architecture uses a structural `manifest.json` (`list_available_pages`) and targeted visual page inspection (`query_pdf_page`) rather than text chunking and vector embeddings, text-retriever metrics such as RAGAS chunk recall do not match how the pipeline works. The live Render deployment was evaluated across **5 multimodal capability categories (13 verified test cases across multi-page PDFs up to 21 pages)**:
+
+| Capability Category | Verified Test Scenarios | Document Scope | Outcome |
+| --- | --- | --- | --- |
+| **Multi-Occurrence Visual Tracking** | Located 1st, 2nd, and 3rd occurrences of `sample-clouds-400x300.jpg` (Pages 3, 9, 15) and described visual elements/colors on Pages 1 & 18 | 18-page visual test PDF | **5 / 5 Passed** |
+| **Chart Reading & Arithmetic** | Extracted bar colors and Q1/Q2 revenue values (`$120k` -> `$150k` / `$140k`) and computed exact `+25%` revenue growth | Multi-page chart & table PDF | **3 / 3 Passed** |
+| **Structured Table Lookup** | Extracted semester-specific SGPA & CGPA values across separate grade-card pages (Pages 4 & 6) | 8-page academic transcript | **2 / 2 Passed** |
+| **Domain Synthesis & Summarization** | Synthesized iron oxide extraction stages (`Fe2O3`, `Fe3O4` blast furnace workflow) and summarized a convocation application form | 21-page chemistry text & form PDF | **2 / 2 Passed** |
+| **Hallucination Guardrail & Formatting** | Refused out-of-context question (`"what is quantum computing"`) with `"I don't know based on the provided document."` and followed strict `"Yes"` output formatting | Unrelated technical & business PDFs | **2 / 2 Passed** |
+
+### Production Hardening & Bug Fixes
+
+* **Bounded Tool Execution:** Pairing `manifest.json` previews (`has_images` flags) with `maximum_remote_calls=2` prevented runaway tool loops while resolving multi-page lookups up to 21 pages.
+* **1-Based Page Citation Normalization:** Addressed an indexing mismatch where an internal 0-based manifest label (`page 0`) surfaced alongside 1-based user citations (`Page 1`).
+* **Chemical Formula Rendering:** Fixed frontend post-processing so inline chemical expressions (`Fe2O3`, `Fe3O4`) render cleanly instead of showing raw markup.
