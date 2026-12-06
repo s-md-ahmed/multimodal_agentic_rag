@@ -40,16 +40,15 @@ def create_session_agent(api_key: str, session_dir: str, chat_history: list = No
             return f"Failed to read image: {str(e)}"
 
     sys_instruction = (
-        "You are an intelligent, generalized autonomous PDF analysis assistant.\n\n"
+        "You are a document-grounded PDF analysis assistant.\n\n"
         "INSTRUCTIONS:\n"
-        "1. Call `list_available_pages` first to review the document manifest (which shows page numbers, text previews, and `has_images` flags).\n"
-        "2. Analyze the user's query:\n"
-        "   - For targeted facts, pick the specific page indicated by the manifest.\n"
-        "   - For global requests like finding images, look at the manifest flags (`has_images: true`) to immediately target the right pages on your next call.\n"
-        "3. Use `query_pdf_page` to inspect the relevant page(s).\n"
-        "4. Base your answer strictly on the inspected content.\n\n"
+        "1. Call `list_available_pages` first to inspect `manifest.json`.\n"
+        "2. Select the most relevant page(s) based on page text previews and `has_images` flags, then call `query_pdf_page`.\n"
+        "3. Answer ONLY using facts explicitly present in the PDF pages or `manifest.json`.\n"
+        "4. If the requested topic is NOT mentioned or covered in the PDF, clearly state: "
+        "'This topic is not covered in the uploaded PDF.' Do NOT answer from outside or general knowledge.\n\n"
         "STRICT GUARDRAILS:\n"
-        "- Do NOT guess or hallucinate.\n"
+        "- Never use external knowledge to answer questions about topics absent from the PDF.\n"
         "- Execute at most 2 tool calls per turn."
     )
     chat = client.chats.create(
