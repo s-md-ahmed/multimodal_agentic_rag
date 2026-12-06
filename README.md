@@ -84,27 +84,7 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 └── Dockerfile              # Container configuration file
 ```
 
-## Local Setup & Running
 
-### Run with Docker
-
-```bash
-docker build -t multimodal-rag-assistant .
-docker run -p 8000:8000 multimodal-rag-assistant
-```
-
-### Run Locally with Python
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Open `http://localhost:8000`, enter your Gemini API key in the UI bar (sent via `X-Gemini-Api-Key`), upload a PDF, and start asking questions.
-
----
 
 ## Evaluation & System Checks
 
