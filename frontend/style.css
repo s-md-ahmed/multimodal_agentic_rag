@@ -42,6 +42,30 @@ body {
     font-size: 0.95rem;
 }
 
+.upload-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+}
+
+#api-key {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 0.95rem;
+    width: 100%;
+    outline: none;
+}
+
+#api-key:focus {
+    border-color: #0284c7;
+}
+
 input[type="file"] {
     background: #0f172a;
     padding: 0.75rem;
@@ -49,6 +73,7 @@ input[type="file"] {
     border: 1px dashed #475569;
     color: #cbd5e1;
     cursor: pointer;
+    width: 100%;
 }
 
 button {
@@ -122,12 +147,13 @@ button:disabled {
 }
 
 .message {
-    max-width: 75%;
+    max-width: 82%;
     padding: 0.85rem 1rem;
     border-radius: 10px;
     font-size: 0.95rem;
-    line-height: 1.4;
+    line-height: 1.45;
     word-break: break-word;
+    white-space: pre-line;
 }
 
 .user-message {
@@ -147,6 +173,40 @@ button:disabled {
 .thinking-bubble {
     font-style: italic;
     opacity: 0.7;
+}
+
+/* Markdown Tables Inside Chat */
+.rag-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    margin: 10px 0;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(15, 23, 42, 0.45);
+}
+
+.rag-markdown-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    white-space: normal;
+}
+
+.rag-markdown-table th,
+.rag-markdown-table td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.rag-markdown-table th {
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.rag-markdown-table tr:last-child td {
+    border-bottom: none;
 }
 
 .chat-input-area {
