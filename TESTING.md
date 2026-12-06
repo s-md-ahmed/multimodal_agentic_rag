@@ -1,6 +1,6 @@
 # Test Cases & Verification Log — Multimodal RAG Assistant
 
-Manual end-to-end checks run against the live Render deployment across grounded lookups, out-of-document abstention, multi-page visual navigation, and session/error handling.
+Manual end-to-end checks run against the live Render deployment across grounded lookups, out-of-document abstention, and multi-page visual navigation.
 
 ---
 <img width="369" height="800" alt="image" src="https://github.com/user-attachments/assets/3c6775b4-9a00-4f41-99f4-bf3a0091612d" />
