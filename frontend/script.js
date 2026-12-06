@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const pdfFileInput = document.getElementById("pdf-file");
     const apiKeyInput = document.getElementById("api-key");
     const startBtn = document.getElementById("start-button");
-    
+
     const chatWorkspace = document.getElementById("chat-workspace");
     const chatForm = document.getElementById("chat-form");
     const userInput = document.getElementById("user-input");
@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const thinkingMsg = appendMessage("agent-message thinking-bubble", "Analyzing PDF pages...");
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 90000); // 90s guard
+        const timeoutId = setTimeout(() => controller.abort(), 90000);
 
         try {
             const res = await fetch(`${API_BASE_URL}/chat-with-pdf`, {
@@ -116,19 +116,19 @@ document.addEventListener("DOMContentLoaded", () => {
             .replace(/([A-Za-z)\]])_\{?(\d+)\}?/g, "$1<sub>$2</sub>");
     }
 
-    function appendMessage(className, text) {
-        const msgDiv = document.createElement("div");
-        msgDiv.className = `message ${className}`;
-        
-        // Clean up Markdown symbols cleanly while retaining formatting structure
-        const cleanText = text
-            .replace(/\*\*/g, "")                 // Removes bold **
-            .replace(/\*([^*\n]+)\*/g, "$1")    // Removes italic *...*
-            .replace(/###\s?/g, "")               // Removes header ###
-            .replace(/^\s*[\*\-]\s+/gm, "• ");    // Replaces markdown list bullets with clean bullet points
+    function cleanInlineText(text) {
+        return text
+            .replace(/\*\*/g, "")
+            .replace(/\*([^*\n]+)\*/g, "$1")
+            .replace(/###\s?/g, "")
+            .replace(/^\s*[\*\-]\s+/gm, "• ");
+    }
+
+    function renderRichTextIntoContainer(container, rawText) {
+        const cleaned = cleanInlineText(rawText);
 
         if (window.katex) {
-            const parts = cleanText.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+            const parts = cleaned.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
             const fragment = document.createDocumentFragment();
 
             for (const part of parts) {
@@ -162,10 +162,99 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
 
-            msgDiv.appendChild(fragment);
+            container.appendChild(fragment);
         } else {
-            msgDiv.textContent = cleanText;
+            container.textContent = cleaned;
         }
+    }
+
+    function splitRowCells(line) {
+        const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+        return trimmed.split("|").map((cell) => cell.trim());
+    }
+
+    function isSeparatorRow(line) {
+        const cells = splitRowCells(line);
+        return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell));
+    }
+
+    function buildTableElement(tableLines) {
+        const table = document.createElement("table");
+        table.className = "rag-markdown-table";
+
+        const headerCells = splitRowCells(tableLines[0]);
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+
+        headerCells.forEach((cellText) => {
+            const th = document.createElement("th");
+            renderRichTextIntoContainer(th, cellText);
+            headerRow.appendChild(th);
+        });
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const startBodyIdx = tableLines.length > 1 && isSeparatorRow(tableLines[1]) ? 2 : 1;
+        if (startBodyIdx < tableLines.length) {
+            const tbody = document.createElement("tbody");
+            for (let i = startBodyIdx; i < tableLines.length; i++) {
+                const rowCells = splitRowCells(tableLines[i]);
+                if (!rowCells.length) continue;
+
+                const tr = document.createElement("tr");
+                rowCells.forEach((cellText) => {
+                    const td = document.createElement("td");
+                    renderRichTextIntoContainer(td, cellText);
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            }
+            table.appendChild(tbody);
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "rag-table-wrapper";
+        wrapper.appendChild(table);
+        return wrapper;
+    }
+
+    function appendMessage(className, text) {
+        const msgDiv = document.createElement("div");
+        msgDiv.className = `message ${className}`;
+
+        const lines = text.split("\n");
+        let proseBuffer = [];
+        let i = 0;
+
+        const flushProse = () => {
+            if (!proseBuffer.length) return;
+            renderRichTextIntoContainer(msgDiv, proseBuffer.join("\n"));
+            proseBuffer = [];
+        };
+
+        while (i < lines.length) {
+            const currentLine = lines[i].trim();
+            const nextLine = i + 1 < lines.length ? lines[i + 1].trim() : "";
+
+            const startsPipeTable =
+                currentLine.includes("|") &&
+                (isSeparatorRow(nextLine) || (currentLine.startsWith("|") && currentLine.endsWith("|")));
+
+            if (startsPipeTable) {
+                flushProse();
+                const tableBlock = [];
+                while (i < lines.length && lines[i].trim().includes("|")) {
+                    tableBlock.push(lines[i].trim());
+                    i++;
+                }
+                msgDiv.appendChild(buildTableElement(tableBlock));
+            } else {
+                proseBuffer.push(lines[i]);
+                i++;
+            }
+        }
+
+        flushProse();
 
         chatMessages.appendChild(msgDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
