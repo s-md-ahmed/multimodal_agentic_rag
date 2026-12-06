@@ -101,17 +101,62 @@ document.addEventListener("DOMContentLoaded", () => {
         activeSessionId = null;
     });
 
+    function formatChemicalSubscripts(str) {
+        return str
+            .replace(/\\text\{([^}]+)\}/g, "$1")
+            .replace(/([A-Za-z)\]])_\{?(\d+)\}?/g, "$1<sub>$2</sub>");
+    }
+
     function appendMessage(className, text) {
         const msgDiv = document.createElement("div");
         msgDiv.className = `message ${className}`;
         
         // Clean up Markdown symbols cleanly while retaining formatting structure
         const cleanText = text
-            .replace(/\*\*/g, '')                // Removes bold **
-            .replace(/###\s?/g, '')              // Removes header ###
-            .replace(/^\s*[\*\-]\s+/gm, '• ');   // Replaces markdown list bullets with clean bullet points
+            .replace(/\*\*/g, "")                // Removes bold **
+            .replace(/###\s?/g, "")              // Removes header ###
+            .replace(/^\s*[\*\-]\s+/gm, "• ");   // Replaces markdown list bullets with clean bullet points
 
-        msgDiv.textContent = cleanText;
+        if (window.katex) {
+            const parts = cleanText.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+            const fragment = document.createDocumentFragment();
+
+            for (const part of parts) {
+                if (!part) continue;
+
+                if (part.startsWith("$$") && part.endsWith("$$")) {
+                    const span = document.createElement("span");
+                    span.style.display = "block";
+                    const expr = part.slice(2, -2).trim();
+                    try {
+                        katex.render(expr, span, { displayMode: true, throwOnError: false });
+                        fragment.appendChild(span);
+                    } catch {
+                        span.innerHTML = formatChemicalSubscripts(expr);
+                        fragment.appendChild(span);
+                    }
+                } else if (part.startsWith("$") && part.endsWith("$") && part.length > 2) {
+                    const span = document.createElement("span");
+                    const expr = part.slice(1, -1).trim();
+                    try {
+                        katex.render(expr, span, { displayMode: false, throwOnError: false });
+                        fragment.appendChild(span);
+                    } catch {
+                        span.innerHTML = formatChemicalSubscripts(expr);
+                        fragment.appendChild(span);
+                    }
+                } else {
+                    const textNode = document.createElement("span");
+                    textNode.textContent = part;
+                    fragment.appendChild(textNode);
+                }
+            }
+
+            msgDiv.appendChild(fragment);
+        } else {
+            msgDiv.textContent = cleanText;
+        }
+
         chatMessages.appendChild(msgDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
         return msgDiv;
