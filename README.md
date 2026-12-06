@@ -82,10 +82,29 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 │   └── script.js           # Client-side state handling, file uploads, and chat loop
 ├── requirements.txt        # Python package dependencies
 └── Dockerfile              # Container configuration file
+```
 
-## Evaluation & System Benchmarks
+## Local Setup & Running
 
-Because this architecture uses a structural `manifest.json` (`list_available_pages`) and targeted visual page inspection (`query_pdf_page`) rather than text chunking and vector embeddings, text-retriever metrics such as RAGAS chunk recall do not match how the pipeline works. The live Render deployment was evaluated across **5 multimodal capability categories (13 verified test cases across multi-page PDFs up to 21 pages)**:
+### Run with Docker
+
+```bash
+docker build -t multimodal-rag-assistant .
+docker run -p 8000:8000 multimodal-rag-assistant
+```
+
+### Run Locally with Python
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # On Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Open `http://localhost:8000`, enter your Gemini API key in the UI bar (sent via `X-Gemini-Api-Key`), upload a PDF, and start asking questions.
+
+---
 
 ## Evaluation & System Checks
 
@@ -101,8 +120,8 @@ Because this app uses a structural `manifest.json` (`list_available_pages`) and 
 - **Latency & Cold Starts:** Rasterizing PDF pages and calling a vision model takes longer than basic text search, especially when the free-tier Render instance is spinning up.
 - **Manual Smoke Testing:** Focused early verification on end-to-end manual checks across grounded lookups, out-of-document abstention, multi-page navigation, and error/timeout handling rather than building an offline benchmark dataset upfront.
 - **Minor Edge Cases:** Typos, dense layouts, or chemical/markdown formatting can still occasionally hit small quirks.
-### Production Hardening & Bug Fixes
 
-* **Bounded Tool Execution:** Pairing `manifest.json` previews (`has_images` flags) with `maximum_remote_calls=2` prevented runaway tool loops while resolving multi-page lookups up to 21 pages.
-* **1-Based Page Citation Normalization:** Addressed an indexing mismatch where an internal 0-based manifest label (`page 0`) surfaced alongside 1-based user citations (`Page 1`).
-* **Chemical Formula Rendering:** Fixed frontend post-processing so inline chemical expressions (`Fe2O3`, `Fe3O4`) render cleanly instead of showing raw markup.
+### Production Hardening & Bug Fixes
+- **Bounded Tool Execution:** Pairing `manifest.json` previews (`has_images` flags) with `maximum_remote_calls=2` prevented runaway tool loops while resolving multi-page lookups up to 21 pages.
+- **1-Based Page Citation Normalization:** Addressed an indexing mismatch where an internal 0-based manifest label (`page 0`) surfaced alongside 1-based user citations (`Page 1`).
+- **Chemical Formula Rendering:** Fixed frontend post-processing so inline chemical expressions (`Fe2O3`, `Fe3O4`) render cleanly instead of showing raw markup.
