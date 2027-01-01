@@ -103,13 +103,13 @@ Because this app uses a structural `manifest.json` (`list_available_pages`) and 
 | Charts, colours and table (2 pages) | 9/10 |
 
 
-Full results: [multimodal_agentic_rag_evaluation_results.xlsx](multimodal_agentic_rag_evaluation_results.xlsx)
+Full results: [multimodal_agentic_rag_evaluation_results.csv](multimodal_agentic_rag_evaluation_results.csv)
 
 ### What Was Checked Manually
 
 See [TESTING.md](TESTING.md) for the full list of manual test cases, inputs, and expected behavior.
 - **Grounded Lookup:** Tested chemical formula and IUPAC name queries (`methanamine`, `aniline`, including a misspelled `"anilini"` prompt) against a 22-page chemistry PDF and got document-grounded answers.
-- **Out-of-Document Abstention:** Tested unrelated and nonsense queries (`"what is quantum computing"`, `"what is metallic balls"`) and verified the model returns `"This topic is not covered in the uploaded PDF."` instead of answering from general knowledge.
+- **Out-of-Document Abstention:** Tested unrelated queries (`"what is quantum computing"`) and verified the model returns `"This topic is not covered in the uploaded PDF."` instead of answering from general knowledge.
 - **Visual & Multi-Page Navigation:** Checked multi-page PDFs, tables, and visual elements using page manifest filtering and targeted page queries without building a vector index.
 - **Request & Error Handling:** Verified 90s client-side `AbortController` timeout behavior, session handling, and clean chat error messages.
 
