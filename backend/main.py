@@ -1,6 +1,5 @@
 import os
 import shutil
-import threading
 import uuid
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
@@ -23,8 +22,6 @@ app.add_middleware(
 )
 
 SESSIONS = {}
-PDF_LOCK = threading.Lock()  # PyMuPDF is not thread-safe
-MAX_PDF_BYTES = 10 * 1024 * 1024
 UPLOAD_BASE_DIR = "/tmp/pdf_sessions"
 
 # Resolve absolute path to frontend directory
@@ -36,14 +33,12 @@ class ChatResponse(BaseModel):
     session_id: str
 
 @app.post("/upload-pdf")
-def upload_pdf(
+async def upload_pdf(
     file: UploadFile = File(...),
     x_gemini_api_key: str = Header(..., alias="X-Gemini-Api-Key")
 ):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
-    if file.size and file.size > MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF must be under 10 MB.")
 
     session_id = str(uuid.uuid4())
     session_dir = os.path.join(UPLOAD_BASE_DIR, session_id)
@@ -54,12 +49,10 @@ def upload_pdf(
         shutil.copyfileobj(file.file, buffer)
 
     try:
-        with PDF_LOCK:
-            pages = parse_pdf(temp_pdf_path, session_dir)
+        pages = parse_pdf(temp_pdf_path, session_dir)
     except Exception as e:
-        print(f"PDF parse error: {e}")
         shutil.rmtree(session_dir, ignore_errors=True)
-        raise HTTPException(status_code=500, detail="Failed to parse PDF.")
+        raise HTTPException(status_code=500, detail=f"Failed to parse PDF: {str(e)}")
 
     SESSIONS[session_id] = {
         "dir": session_dir,
@@ -73,7 +66,7 @@ def upload_pdf(
     }
 
 @app.post("/chat-with-pdf", response_model=ChatResponse)
-def chat_with_pdf(
+async def chat_with_pdf(
     prompt: str = Form(...),
     session_id: str = Form(...),
     x_gemini_api_key: str = Header(..., alias="X-Gemini-Api-Key")
@@ -111,8 +104,7 @@ def chat_with_pdf(
         return ChatResponse(response=final_text, session_id=session_id)
 
     except Exception as e:
-        print(f"Agent error: {e}")
-        raise HTTPException(status_code=500, detail="The request failed. Check your API key and try again.")
+        raise HTTPException(status_code=500, detail=f"Agent Error: {str(e)}")
 
 # Mount static frontend assets
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
