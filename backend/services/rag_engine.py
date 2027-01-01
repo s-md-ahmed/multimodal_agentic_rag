@@ -25,7 +25,7 @@ def create_session_agent(api_key: str, session_dir: str, chat_history: list = No
         """
         Inspects a specific page image from the PDF using visual AI.
         """
-        image_path = os.path.join(session_dir, page_filename)
+        image_path = os.path.join(session_dir, os.path.basename(page_filename))
         if not os.path.exists(image_path):
             return f"Error: Image {page_filename} does not exist."
 
@@ -63,4 +63,4 @@ def create_session_agent(api_key: str, session_dir: str, chat_history: list = No
         )
     )
     
-    return chat 
+    return chat
