@@ -8,10 +8,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const chatWorkspace = document.getElementById("chat-workspace");
     const chatForm = document.getElementById("chat-form");
     const userInput = document.getElementById("user-input");
+    const sendBtn = document.getElementById("send-button");
     const chatMessages = document.getElementById("chat-messages");
     const backBtn = document.getElementById("back-to-upload-btn");
 
     let activeSessionId = null;
+    let isSending = false;
     const API_BASE_URL = window.location.origin;
 
     uploadForm.addEventListener("submit", async (e) => {
@@ -38,8 +40,14 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
             if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.detail || "Upload failed");
+                const errText = await res.text();
+                let detail = "Upload failed";
+                try {
+                    detail = JSON.parse(errText).detail || detail;
+                } catch {
+                    if (errText) detail = errText;
+                }
+                throw new Error(detail);
             }
 
             const data = await res.json();
@@ -59,10 +67,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     chatForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (isSending) return;
+
         const promptText = userInput.value.trim();
         const apiKey = apiKeyInput.value.trim();
 
         if (!promptText || !activeSessionId) return;
+
+        isSending = true;
+        userInput.disabled = true;
+        if (sendBtn) sendBtn.disabled = true;
 
         appendMessage("user-message", promptText);
         userInput.value = "";
@@ -83,17 +97,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 signal: controller.signal
             });
 
-            thinkingMsg.remove();
+            if (thinkingMsg && thinkingMsg.isConnected) thinkingMsg.remove();
 
             if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.detail || "Chat request failed");
+                const errText = await res.text();
+                let detail = `Chat request failed (${res.status})`;
+                try {
+                    detail = JSON.parse(errText).detail || detail;
+                } catch {
+                    if (errText) detail = errText.slice(0, 200);
+                }
+                throw new Error(detail);
             }
 
             const data = await res.json();
             appendMessage("agent-message", data.response);
         } catch (error) {
-            if (thinkingMsg) thinkingMsg.remove();
+            if (thinkingMsg && thinkingMsg.isConnected) thinkingMsg.remove();
             if (error.name === "AbortError") {
                 appendMessage("agent-message", "Error: Request timed out after 90 seconds. Try a shorter question or retry.");
             } else {
@@ -101,10 +121,15 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         } finally {
             clearTimeout(timeoutId);
+            isSending = false;
+            userInput.disabled = false;
+            if (sendBtn) sendBtn.disabled = false;
+            userInput.focus();
         }
     });
 
     backBtn.addEventListener("click", () => {
+        if (isSending) return;
         chatWorkspace.style.display = "none";
         uploadCard.style.display = "block";
         activeSessionId = null;
