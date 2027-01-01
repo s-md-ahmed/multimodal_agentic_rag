@@ -3,12 +3,16 @@ from PIL import Image
 from google import genai
 from google.genai import types
 
-def create_session_agent(api_key: str, session_dir: str, chat_history: list = None):
+# Tried in order: if the first model is busy, the next one is used
+MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+
+def create_session_agent(api_key: str, session_dir: str, chat_history: list = None, model: str = MODELS[0]):
     """
     Creates a Gemini client and initializes a chat session configured with 
     strict tool limits and explicit guardrails for relevance.
     """
-    client = genai.Client(api_key=api_key)
+    # Each Gemini call gives up after 40 seconds (value is in milliseconds)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=40_000))
 
     def list_available_pages() -> str:
         """Returns a structural manifest of all pages, showing which pages contain images or text snippets."""
@@ -32,7 +36,7 @@ def create_session_agent(api_key: str, session_dir: str, chat_history: list = No
         try:
             with Image.open(image_path) as img:
                 response = client.models.generate_content(
-                    model="gemini-3.6-flash",
+                    model=model,
                     contents=[img, f"Analyze this page image and answer: {query}"]
                 )
                 return response.text if response.text else "No relevant content found on this page."
@@ -52,7 +56,7 @@ def create_session_agent(api_key: str, session_dir: str, chat_history: list = No
         "- Execute at most 2 tool calls per turn."
     )
     chat = client.chats.create(
-        model="gemini-3.6-flash",
+        model=model,
         history=chat_history or [],
         config=types.GenerateContentConfig(
             system_instruction=sys_instruction,
