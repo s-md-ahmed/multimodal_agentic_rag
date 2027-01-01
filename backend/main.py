@@ -1,5 +1,6 @@
 import os
 import shutil
+import time
 import uuid
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
@@ -23,14 +24,17 @@ app.add_middleware(
 
 SESSIONS = {}
 UPLOAD_BASE_DIR = "/tmp/pdf_sessions"
+DEADLINE_SECONDS = 75.0
 
 # Resolve absolute path to frontend directory
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
+
 class ChatResponse(BaseModel):
     response: str
     session_id: str
+
 
 @app.post("/upload-pdf")
 async def upload_pdf(
@@ -65,6 +69,7 @@ async def upload_pdf(
         "pages": pages
     }
 
+
 @app.post("/chat-with-pdf", response_model=ChatResponse)
 async def chat_with_pdf(
     prompt: str = Form(...),
@@ -78,40 +83,53 @@ async def chat_with_pdf(
     session_dir = session_data["dir"]
     chat_history = session_data["history"]
 
+    start_time = time.monotonic()
+    last_error = None
+
     for model in MODELS:
+        elapsed = time.monotonic() - start_time
+        remaining = DEADLINE_SECONDS - elapsed
+        if remaining < 12:
+            break
+
+        per_call_ms = max(10_000, min(25_000, int(remaining * 1000 * 0.6)))
+        t0 = time.monotonic()
+
         try:
             chat = create_session_agent(
                 api_key=x_gemini_api_key,
                 session_dir=session_dir,
                 chat_history=chat_history,
-                model=model
+                model=model,
+                per_call_timeout_ms=per_call_ms,
             )
 
             response = chat.send_message(prompt)
+            final_text = (response.text or "").strip()
 
-            if not response.text or not response.text.strip():
+            if not final_text and (time.monotonic() - start_time) < (DEADLINE_SECONDS - 20):
                 force_text_response = chat.send_message(
                     "Based on the tool calls and page inspections performed so far, "
                     "provide a complete answer right now. Do NOT call any more tools."
                 )
-                final_text = force_text_response.text
-            else:
-                final_text = response.text
+                final_text = (force_text_response.text or "").strip()
 
-            session_data["history"] = chat.get_history()
-
-            if not final_text or not final_text.strip():
+            if not final_text:
                 final_text = "Analysis completed, but no text could be generated from the selected pages."
 
+            session_data["history"] = chat.get_history()
+            print(f"[chat] model={model} elapsed={time.monotonic() - t0:.2f}s", flush=True)
             return ChatResponse(response=final_text, session_id=session_id)
 
         except Exception as e:
-            print(f"Agent error with {model}: {e}", flush=True)
+            last_error = e
+            print(f"[chat] model={model} failed after {time.monotonic() - t0:.2f}s: {e}", flush=True)
 
     raise HTTPException(
-        status_code=503,
+        status_code=504 if isinstance(last_error, TimeoutError) else 503,
         detail="The AI service could not answer right now. Please try again in a few minutes."
     )
+
 
 # Mount static frontend assets
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
