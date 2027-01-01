@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from services.parser import parse_pdf
-from services.rag_engine import create_session_agent
+from services.rag_engine import create_session_agent, MODELS
 
 app = FastAPI(title="PDF Vision RAG Agent")
 
@@ -78,33 +78,40 @@ async def chat_with_pdf(
     session_dir = session_data["dir"]
     chat_history = session_data["history"]
 
-    try:
-        chat = create_session_agent(
-            api_key=x_gemini_api_key, 
-            session_dir=session_dir,
-            chat_history=chat_history
-        )
-
-        response = chat.send_message(prompt)
-
-        if not response.text or not response.text.strip():
-            force_text_response = chat.send_message(
-                "Based on the tool calls and page inspections performed so far, "
-                "provide a complete answer right now. Do NOT call any more tools."
+    for model in MODELS:
+        try:
+            chat = create_session_agent(
+                api_key=x_gemini_api_key,
+                session_dir=session_dir,
+                chat_history=chat_history,
+                model=model
             )
-            final_text = force_text_response.text
-        else:
-            final_text = response.text
 
-        session_data["history"] = chat.get_history()
+            response = chat.send_message(prompt)
 
-        if not final_text or not final_text.strip():
-            final_text = "Analysis completed, but no text could be generated from the selected pages."
+            if not response.text or not response.text.strip():
+                force_text_response = chat.send_message(
+                    "Based on the tool calls and page inspections performed so far, "
+                    "provide a complete answer right now. Do NOT call any more tools."
+                )
+                final_text = force_text_response.text
+            else:
+                final_text = response.text
 
-        return ChatResponse(response=final_text, session_id=session_id)
+            session_data["history"] = chat.get_history()
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Agent Error: {str(e)}")
+            if not final_text or not final_text.strip():
+                final_text = "Analysis completed, but no text could be generated from the selected pages."
+
+            return ChatResponse(response=final_text, session_id=session_id)
+
+        except Exception as e:
+            print(f"Agent error with {model}: {e}", flush=True)
+
+    raise HTTPException(
+        status_code=503,
+        detail="The AI service could not answer right now. Please try again in a few minutes."
+    )
 
 # Mount static frontend assets
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
