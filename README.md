@@ -1,6 +1,6 @@
 # Multimodal RAG Assistant
 
-A full-stack, production-ready Retrieval-Augmented Generation (RAG) application that bypasses traditional text-extraction limits by using multimodal vision models to read and reason over PDF documents.
+A full-stack Retrieval-Augmented Generation (RAG) application that bypasses traditional text-extraction limits by using multimodal vision models to read and reason over PDF documents.
 
 **Live Demo:** [https://multimodal-agentic-rag-3-hoe1.onrender.com/](https://multimodal-agentic-rag-3-hoe1.onrender.com/)  
 *(Note: Hosted on a free-tier instance, so please allow a few seconds for the server to spin up on an initial request.)*
@@ -20,13 +20,13 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 ### Why This Architecture? (Design Decisions & Trade-offs)
 - **Why Visual RAG over Traditional Vector Embeddings?**
   - *The Problem:* Traditional RAG chops PDFs into raw text chunks and embeds them into a vector database. When documents contain data tables, charts, or multi-column layouts, text extraction scrambles the reading order, completely breaking table rows and visual data.
-  - *The Solution:* Rasterizing pages into high-resolution JPEGs and letting a multimodal LLM read them directly preserves 100% of the spatial and structural layout.
+  - *The Solution:* Rasterizing pages into high-resolution JPEGs and letting a multimodal LLM read them directly preserves the spatial and structural layout.
 
 - **Why a Structural JSON Manifest Instead of Blind Multi-Page Scanning?**
   - *The Problem:* Passing all page images of a PDF to an LLM simultaneously blows past token limits and incurs massive latency and cost.
   - *The Solution:* The parser generates a lightweight `manifest.json` containing text previews and `has_images` flags. The agent calls `list_available_pages` first, allowing it to act like a smart index lookup and target *only* the exact page needed.
 
-- **Why Strict Tool Limits (`maximum_remote_calls=2`)?**
+- **Why Strict Tool Limits (`maximum_remote_calls=3`)?**
   - *The Problem:* Autonomous agents left unchecked can fall into infinite tool-calling loops, repeatedly querying the same pages and burning through rate limits.
   - *The Solution:* Enforcing a hard ceiling on remote tool calls guarantees deterministic completion and prevents runaway execution costs.
 
@@ -47,7 +47,7 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 
 ## Engineering Guarantees & System Behavior
 
-- **Bounded Tool Loop:** Enforces `maximum_remote_calls=2` per turn (`list_available_pages` → `query_pdf_page`) to prevent runaway agent loops and keep latency/API usage predictable.
+- **Bounded Tool Loop:** Enforces `maximum_remote_calls=3` per turn (`list_available_pages` → up to two `query_pdf_page` calls) to prevent runaway agent loops and keep latency/API usage predictable.
 - **Strict Document Grounding:** System-level abstention guardrails force the agent to return `"This topic is not covered in the uploaded PDF."` whenever a query falls outside the manifest and inspected pages.
 - **No Chunking or Vector DB Overhead:** Uses `PyMuPDF` page rasterization + a lightweight `manifest.json` index so tables, diagrams, and chemical structures are read visually rather than broken by text splitters.
 - **Frontend Reliability:** Includes a 90-second `AbortController` request timeout, Markdown table parsing, and chemical formula subscript formatting (`CH₃NH₂`, `C₆H₅NH₂`).
@@ -56,7 +56,7 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 - **Multimodal Visual RAG:** Rasterizes PDF pages into images so the model can visually interpret layout, formatting, and tables.
 - **Dynamic Tool-Use Agent:** Utilizes custom Python function bindings (`list_available_pages` and `query_pdf_page`) to give the LLM workspace navigation capabilities.
 - **Bring Your Own Key (BYOK) Security:** Client-side API keys are passed securely via custom headers and injected into runtime closures, preventing hardcoded secrets on the server.
-- **Resilient Error Handling:** Intercepts missing session IDs (`404`) and file parsing exceptions, safely purging temporary `/tmp/` directories before returning sanitized error details to prevent internal path leakage.
+- **Resilient Error Handling:** Intercepts missing session IDs (`404`) and file parsing exceptions, and returns a clean message when the AI service cannot answer.
 - **Cloud Deployment Ready:** Fully containerized via Docker and deployed on Render.
 
 ---
@@ -90,18 +90,30 @@ Traditional text-based RAG pipelines often break when encountering complex layou
 
 Because this app uses a structural `manifest.json` (`list_available_pages`) and targeted visual page inspection (`query_pdf_page`) rather than chunking and vector embeddings, standard text-chunk metrics don't really fit how it runs.
 
-### What Was Checked Manually (- **Detailed Test Log:** See [TESTING.md](TESTING.md) for the full list of manual test cases, inputs, and expected behavior.)
+### Evaluation Score: 47/50 (94%)
+
+50 questions across five small PDFs (1 to 20 pages), graded manually on the first run of each.
+
+| Document | Score |
+|---|---|
+| Cafe summary (1 page) | 10/10 |
+| Robot guide (5 pages) | 9/10 |
+| Staff handbook (20 pages) | 10/10 |
+| Messy image-only library notes (5 pages) | 9/10 |
+| Charts, colours and table (2 pages) | 9/10 |
+
+
+Full results: [multimodal_agentic_rag_evaluation_results.xlsx](multimodal_agentic_rag_evaluation_results.xlsx)
+
+### What Was Checked Manually
+
+See [TESTING.md](TESTING.md) for the full list of manual test cases, inputs, and expected behavior.
 - **Grounded Lookup:** Tested chemical formula and IUPAC name queries (`methanamine`, `aniline`, including a misspelled `"anilini"` prompt) against a 22-page chemistry PDF and got document-grounded answers.
 - **Out-of-Document Abstention:** Tested unrelated and nonsense queries (`"what is quantum computing"`, `"what is metallic balls"`) and verified the model returns `"This topic is not covered in the uploaded PDF."` instead of answering from general knowledge.
 - **Visual & Multi-Page Navigation:** Checked multi-page PDFs, tables, and visual elements using page manifest filtering and targeted page queries without building a vector index.
-- **Request & Error Handling:** Verified 90s client-side `AbortController` timeout behavior, session handling, and sanitized error responses.
+- **Request & Error Handling:** Verified 90s client-side `AbortController` timeout behavior, session handling, and clean chat error messages.
 
-### Rough Edges & Trade-Offs
-- **Latency & Cold Starts:** Rasterizing PDF pages and calling a vision model takes longer than basic text search, especially when the free-tier Render instance is spinning up.
-- **Manual Smoke Testing:** Focused early verification on end-to-end manual checks across grounded lookups, out-of-document abstention, multi-page navigation, and error/timeout handling rather than building an offline benchmark dataset upfront.
-- **Minor Edge Cases:** Typos, dense layouts, or chemical/markdown formatting can still occasionally hit small quirks.
-
-### Production Hardening & Bug Fixes
-- **Bounded Tool Execution:** Pairing `manifest.json` previews (`has_images` flags) with `maximum_remote_calls=2` prevented runaway tool loops while resolving multi-page lookups up to 21 pages.
-- **1-Based Page Citation Normalization:** Addressed an indexing mismatch where an internal 0-based manifest label (`page 0`) surfaced alongside 1-based user citations (`Page 1`).
-- **Chemical Formula Rendering:** Fixed frontend post-processing so inline chemical expressions (`Fe2O3`, `Fe3O4`) render cleanly instead of showing raw markup.
+### Limitations
+- Slow first request on Render's free tier, and vision calls take a few seconds.
+- Values on charts without labels may be estimated.
+- Typos or dense pages can occasionally cause a miss.
